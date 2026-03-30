@@ -1,0 +1,133 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String               @id @default(cuid())
+  name          String?              // NextAuth requires name
+  email         String               @unique
+  emailVerified DateTime?            // NextAuth
+  image         String?              // NextAuth
+  passwordHash  String?              // Optional for OAuth
+  apiTokens     String[]
+  createdAt     DateTime             @default(now())
+  
+  accounts      Account[]
+  sessions      Session[]
+  models        Model[]
+  spaces        Space[]
+  datasets      Dataset[]
+  apiRequests   ApiRequest[]
+  organizations OrganizationMember[]
+}
+
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String? @db.Text
+  access_token       String? @db.Text
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String? @db.Text
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Organization {
+  id         String               @id @default(cuid())
+  name       String               @unique
+  visibility String               @default("public")
+  members    OrganizationMember[]
+}
+
+model OrganizationMember {
+  id             String       @id @default(cuid())
+  userId         String
+  organizationId String
+  role           String       @default("member")
+  user           User         @relation(fields: [userId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([userId, organizationId])
+}
+
+model Model {
+  id          String       @id @default(cuid())
+  ownerId     String
+  name        String
+  task        String
+  framework   String
+  visibility  String       @default("public")
+  downloads   Int          @default(0)
+  likes       Int          @default(0)
+  owner       User         @relation(fields: [ownerId], references: [id])
+  files       ModelFile[]
+  apiRequests ApiRequest[]
+
+  @@unique([ownerId, name])
+}
+
+model ModelFile {
+  id         String @id @default(cuid())
+  modelId    String
+  filename   String
+  size       Int
+  sha256     String
+  storageUrl String
+  model      Model  @relation(fields: [modelId], references: [id])
+}
+
+model Space {
+  id        String  @id @default(cuid())
+  ownerId   String
+  name      String
+  sdk       String
+  status    String  @default("running")
+  publicUrl String?
+  owner     User    @relation(fields: [ownerId], references: [id])
+
+  @@unique([ownerId, name])
+}
+
+model Dataset {
+  id             String   @id @default(cuid())
+  ownerId        String
+  name           String
+  size           Int
+  taskCategories String[]
+  downloads      Int      @default(0)
+  owner          User     @relation(fields: [ownerId], references: [id])
+
+  @@unique([ownerId, name])
+}
+
+model ApiRequest {
+  id        String   @id @default(cuid())
+  userId    String?
+  modelId   String
+  timestamp DateTime @default(now())
+  latencyMs Int
+  status    Int
+  user      User?    @relation(fields: [userId], references: [id])
+  model     Model    @relation(fields: [modelId], references: [id])
+}
